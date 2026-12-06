@@ -15,7 +15,7 @@ const state = {
 test('coarsens coordinates to one decimal (~11 km)', () => {
   assert.equal(coarsen(31.23), '31.2');
   assert.equal(coarsen(-58.53), '-58.5');
-  assert.equal(coarsen(-0.04), '-0');
+  assert.equal(coarsen(-0.04), '0');
 });
 
 test('by default the card does not include any coordinates', () => {
