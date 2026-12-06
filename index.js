@@ -8,6 +8,21 @@ const awaitSparql = require('./await-sparql').queryWikidata;
 function createApp(queryWikidata = awaitSparql) {
   const app = express();
   app.disable('x-powered-by');
+  app.use((request, response, next) => {
+    response.setHeader('Content-Security-Policy', [
+      "default-src 'none'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data: blob:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
+    ].join('; '));
+    next();
+  });
+  app.use(express.static('public'));
 
   app.get('/health', (request, response) => {
     response.send({ status: 'ok' });

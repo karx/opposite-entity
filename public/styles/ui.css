@@ -1,0 +1,165 @@
+/* Opposite Entity UI — kaaro Register A. Tokens only, 1px lines, no shadows. */
+
+html { background: var(--k-bg); }
+body {
+  margin: 0;
+  font-family: var(--k-font);
+  font-size: var(--k-fs-md);
+  color: var(--k-body);
+  line-height: 1.55;
+}
+
+.eyebrow {
+  font-size: var(--k-fs-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--k-track-caps);
+  color: var(--k-label);
+  font-weight: 600;
+}
+
+/* ---- top bar ---- */
+.topbar {
+  background: var(--k-panel);
+  border-bottom: 1px solid var(--k-border);
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--k-s1) var(--k-s4);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.topbar .eyebrow { color: var(--k-label); }
+.topbar .meta { color: var(--k-dim-text); font-size: var(--k-fs-xs); }
+
+.page { max-width: 1240px; margin: 0 auto; padding: var(--k-s8) var(--k-s4) var(--k-s16); }
+
+/* ---- hero ---- */
+.hero { padding: var(--k-s4) 0 var(--k-s8); }
+.hero h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--k-body);
+  margin: var(--k-s3) 0 var(--k-s2);
+  max-width: 64ch;
+}
+.hero p { color: var(--k-dim-text); max-width: 64ch; margin: 0; }
+
+/* ---- panels ---- */
+.panel {
+  background: var(--k-panel);
+  border: 1px solid var(--k-border);
+  padding: var(--k-s4);
+  margin-bottom: var(--k-s6);
+}
+.panel > .eyebrow { display: block; margin-bottom: var(--k-s4); }
+
+/* ---- map ---- */
+.map-wrap { position: relative; }
+#map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  background: var(--k-bg);
+  border: 1px solid var(--k-border);
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+#map svg { width: 100%; height: 100%; display: block; }
+#map .land { fill: var(--k-card); stroke: var(--k-border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#map .graticule { fill: none; stroke: var(--k-border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+.marker { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.marker.you { stroke: var(--k-geo); }
+.marker.antipode { stroke: var(--k-select); }
+
+.legend {
+  display: flex;
+  gap: var(--k-s6);
+  flex-wrap: wrap;
+  padding: var(--k-s2) 0 0;
+  color: var(--k-dim-text);
+  font-size: var(--k-fs-xs);
+}
+.legend .key { display: inline-flex; align-items: center; gap: var(--k-s1); min-height: var(--k-tap); }
+.legend .swatch {
+  width: var(--k-s3); height: var(--k-s3);
+  border: 2px solid var(--k-dim);
+  display: inline-block;
+}
+.legend .swatch.you { border-color: var(--k-geo); }
+.legend .swatch.antipode { border-color: var(--k-select); }
+
+/* ---- form ---- */
+.coords-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--k-s3);
+  align-items: end;
+}
+.field { display: flex; flex-direction: column; gap: var(--k-s1); }
+.field label { font-size: var(--k-fs-xs); text-transform: uppercase; letter-spacing: var(--k-track-caps); color: var(--k-label); font-weight: 600; }
+.field input {
+  font-family: var(--k-font);
+  font-size: var(--k-fs-lg);
+  color: var(--k-data);
+  background: var(--k-card);
+  border: 1px solid var(--k-border-strong);
+  min-height: var(--k-tap);
+  padding: var(--k-s1) var(--k-s2);
+}
+.field input:hover { border-color: var(--k-select); transition: border-color var(--k-fast); }
+
+.action {
+  font-family: var(--k-font);
+  font-size: var(--k-fs-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--k-track-caps);
+  min-height: var(--k-tap);
+  min-width: var(--k-hud);
+  padding: 0 var(--k-s5);
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+  border: 1px solid var(--k-accent);
+  cursor: pointer;
+  transition: background var(--k-fast);
+}
+.action:hover { background: var(--k-accent-tint); color: var(--k-accent); border-color: var(--k-accent); }
+.action:disabled { background: var(--k-dim); border-color: var(--k-dim); color: var(--k-bg); cursor: wait; }
+
+.status { min-height: var(--k-tap); display: flex; align-items: center; color: var(--k-dim-text); padding-top: var(--k-s3); }
+.status.error { color: var(--k-err); }
+
+/* ---- results ---- */
+.results { border-top: 1px solid var(--k-border); }
+.results .row {
+  display: flex;
+  gap: var(--k-s4);
+  align-items: baseline;
+  padding: var(--k-s3) 0;
+  border-bottom: 1px solid var(--k-border);
+}
+.results .row .name { color: var(--k-data); font-size: var(--k-fs-lg); flex: 1; }
+.results .row .type { color: var(--k-label); font-size: var(--k-fs-sm); text-align: right; }
+.results .empty { color: var(--k-body); padding: var(--k-s4) 0; }
+
+/* ---- footer ---- */
+.footer {
+  border-top: 1px solid var(--k-border);
+  background: var(--k-panel);
+  color: var(--k-dim-text);
+  font-size: var(--k-fs-xs);
+  padding: var(--k-s3) var(--k-s4);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-s4);
+  flex-wrap: wrap;
+}
+
+/* ---- narrow screens ---- */
+@media (max-width: 640px) {
+  .coords-form { grid-template-columns: 1fr; }
+  .hero h1 { font-size: var(--k-fs-xl); }
+}
