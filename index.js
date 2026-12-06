@@ -9,12 +9,25 @@ function createApp(queryWikidata = awaitSparql) {
   const app = express();
   app.disable('x-powered-by');
 
+  app.get('/health', (request, response) => {
+    response.send({ status: 'ok' });
+  });
+
   app.get('/get_opposite', async (request, response) => {
-    const { latitude, longitude } = request.query;
-    const antipode = computeAntipode(latitude, longitude);
-    const sparqlQuery = buildAntipodeQuery(antipode.latitude, antipode.longitude);
-    const data = await queryWikidata(sparqlQuery);
-    response.send({ response: data });
+    try {
+      const { latitude, longitude } = request.query;
+      const antipode = computeAntipode(latitude, longitude);
+      const sparqlQuery = buildAntipodeQuery(antipode.latitude, antipode.longitude);
+      const data = await queryWikidata(sparqlQuery);
+      response.send({ response: data });
+    } catch (error) {
+      if (error instanceof TypeError || error instanceof RangeError) {
+        response.status(400).send({ error: error.message });
+      } else {
+        const message = error && error.message ? error.message : 'unknown upstream failure';
+        response.status(502).send({ error: `Wikidata query failed: ${message}` });
+      }
+    }
   });
 
   return app;
