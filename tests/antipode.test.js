@@ -27,13 +27,19 @@ test('returns numbers, accepting numeric strings from query params', () => {
 });
 
 test('handles the antimeridian', () => {
-  assert.deepEqual(computeAntipode(0, 179.5), { latitude: -0, longitude: -0.5 });
+  assert.deepEqual(computeAntipode(0, 179.5), { latitude: 0, longitude: -0.5 });
   assert.deepEqual(computeAntipode(0, -179.5), { latitude: 0, longitude: 0.5 });
 });
 
 test('handles the prime meridian, equator and poles', () => {
   assert.deepEqual(computeAntipode(0, 0), { latitude: 0, longitude: 180 });
   assert.deepEqual(computeAntipode(90, 0), { latitude: -90, longitude: 180 });
+});
+
+test('returns clean values: no -0, no float artifacts', () => {
+  const result = computeAntipode(-28.652, -152.769);
+  assert.deepEqual(result, { latitude: 28.652, longitude: 27.231 });
+  assert.ok(!Object.is(result.latitude, -0));
 });
 
 test('rejects non-numeric input with TypeError', () => {
