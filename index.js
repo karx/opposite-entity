@@ -3,7 +3,7 @@
 const express = require('express');
 const { computeAntipode } = require('./lib/antipode');
 const { buildAntipodeQuery } = require('./lib/query');
-const awaitSparql = require('./await-sparql');
+const awaitSparql = require('./await-sparql').queryWikidata;
 
 function createApp(queryWikidata = awaitSparql) {
   const app = express();

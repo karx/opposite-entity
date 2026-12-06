@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { SPARQLQueryDispatcher } = require('../await-sparql');
 
-function fakeFetch(status, body, captured) {
+function fakeFetch(status, body, captured = {}) {
   return async (url, options) => {
     captured.url = url;
     captured.headers = options.headers;
