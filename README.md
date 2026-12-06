@@ -1,11 +1,10 @@
-# Opposte Entity using Wikidata
+# Opposite Entity using Wikidata
 
-Demo hosted at: [opposite.akriya.co.in](http://opposite.akriya.co.in/get_opposite?latitude=-28.652&longitude=-152.769)
+Demo hosted at: [opposite.akriya.co.in](https://opposite.akriya.co.in/get_opposite?latitude=-28.652&longitude=-152.769)
 
 API uses barebones Node.js app using [Express 4](http://expressjs.com/).
 
 ![Wikidata](https://upload.wikimedia.org/wikipedia/commons/6/66/Wikidata-logo-en.svg)
-
 
 ## How do we do
 
@@ -35,10 +34,49 @@ A social network of active Lotico Semantic Web community members, provided as RD
 * [https://www.geodatos.net/en/antipodes/india](https://www.geodatos.net/en/antipodes/india)
 * [https://en.wikipedia.org/wiki/OGC_GeoSPARQL](https://en.wikipedia.org/wiki/OGC_GeoSPARQL)
 
+## API
+
+### `GET /get_opposite?latitude=<number>&longitude=<number>`
+
+Signed decimal degrees (north and east positive). Returns the Wikidata entities
+within a 10 km radius of your antipode, nearest first, capped at 50 results:
+
+```json
+{
+  "response": {
+    "head": { "vars": ["place", "placeLabel", "objecttypeLabel", "image"] },
+    "results": {
+      "bindings": [
+        {
+          "place": { "value": "http://www.wikidata.org/entity/Q123" },
+          "placeLabel": { "value": "Some place" },
+          "objecttypeLabel": { "value": "desert" },
+          "image": { "value": "https://commons.wikimedia.org/...jpg" }
+        }
+      ]
+    }
+  }
+}
+```
+
+Errors are JSON too:
+
+| Status | When |
+|--------|------|
+| `400` | Missing, non-numeric, or out-of-range (±90 / ±180) coordinates — the message names the real value |
+| `502` | The Wikidata Query Service failed — the message carries the upstream reason |
+
+Ocean antipodes return `200` with an empty `bindings` array — most points on
+Earth are water.
+
+### `GET /health`
+
+Returns `{ "status": "ok" }` for load balancers.
+
 ## Running Locally
 
-Make sure you have [Node.js](http://nodejs.org/) and the [Heroku Toolbelt](https://toolbelt.heroku.com/) installed.
-s
+Make sure you have [Node.js](http://nodejs.org/) 18 or newer installed.
+
 ```sh
 git clone git@github.com:karx/opposite-entity.git
 cd opposite-entity
@@ -47,6 +85,7 @@ npm start
 ```
 
 Your app should now be running on [localhost:3147](http://localhost:3147/).
+The port honours `process.env.PORT` (as Heroku assigns it).
 
 ## Deploying to Heroku
 
@@ -78,5 +117,3 @@ For general support and discussion of this project, please join the Discord serv
 
 To check known bugs and see planned changes and features for this project, please see the GitHub issues.
 Found a bug we don't already have an issue for? Please report it in a new GitHub issue with as much detail as you can!
-
-
