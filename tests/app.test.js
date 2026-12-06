@@ -58,6 +58,7 @@ test('200 passes the WDQS envelope through and queries the true antipode', async
     assert.equal(status, 200);
     assert.equal(body.response.results.bindings[0].placeLabel.value, 'stub place');
     assert.ok(receivedQuery.includes('"Point(-58.53 -31.23)"'), `wrong antipode in query: ${receivedQuery}`);
+    assert.deepEqual(body.antipode, { latitude: -31.23, longitude: -58.53 });
   });
 });
 

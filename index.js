@@ -19,7 +19,7 @@ function createApp(queryWikidata = awaitSparql) {
       const antipode = computeAntipode(latitude, longitude);
       const sparqlQuery = buildAntipodeQuery(antipode.latitude, antipode.longitude);
       const data = await queryWikidata(sparqlQuery);
-      response.send({ response: data });
+      response.send({ antipode, response: data });
     } catch (error) {
       if (error instanceof TypeError || error instanceof RangeError) {
         response.status(400).send({ error: error.message });
