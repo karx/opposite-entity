@@ -31,6 +31,13 @@ test('XML-escapes field text (Wikidata strings are external)', () => {
   assert.ok(svg.includes('A &amp; B &lt;tag&gt;'));
 });
 
+test('truncates overly long field values so text stays inside the 1200px card', () => {
+  const longName = 'A'.repeat(120);
+  const svg = renderCard([{ key: 'nearest', label: 'NEAREST', value: longName }]);
+  assert.ok(!svg.includes(longName), 'untruncated 120-char string must not overflow card');
+  assert.ok(svg.includes('…'), 'truncated string should end with an ellipsis');
+});
+
 test('card colors cannot drift from tokens.css', () => {
   const css = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
   for (const name of ['--k-bg', '--k-panel', '--k-card', '--k-border', '--k-border-strong', '--k-label', '--k-data', '--k-body', '--k-dim-text', '--k-err', '--k-accent']) {

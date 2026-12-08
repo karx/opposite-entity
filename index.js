@@ -1,5 +1,6 @@
 'use strict';
 
+const path = require('node:path');
 const express = require('express');
 const { computeAntipode } = require('./lib/antipode');
 const { buildAntipodeQuery } = require('./lib/query');
@@ -22,7 +23,7 @@ function createApp(queryWikidata = awaitSparql) {
     ].join('; '));
     next();
   });
-  app.use(express.static('public'));
+  app.use(express.static(path.join(__dirname, 'public')));
 
   app.get('/health', (request, response) => {
     response.send({ status: 'ok' });

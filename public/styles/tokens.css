@@ -29,7 +29,7 @@
   --k-font:'IBM Plex Mono','Courier New',ui-monospace,monospace;
   --k-fs-xs:11px; --k-fs-sm:13px; --k-fs-md:14px; --k-fs-lg:16px; --k-fs-xl:20px;
   --k-track-caps:.12em;
-  --k-s1:4px; --k-s2:8px; --k-s3:12px; --k-s4:16px; --k-s5:20px; --k-s6:24px; --k-s8:32px;
+  --k-s1:4px; --k-s2:8px; --k-s3:12px; --k-s4:16px; --k-s5:20px; --k-s6:24px; --k-s8:32px; --k-s16:64px;
   --k-tap:44px; --k-hud:48px; --k-fast:150ms;
   color-scheme: dark;
 }

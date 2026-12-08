@@ -43,15 +43,18 @@ within a 10 km radius of your antipode, nearest first, capped at 50 results:
 
 ```json
 {
+  "antipode": { "latitude": 28.652, "longitude": 27.231 },
   "response": {
-    "head": { "vars": ["place", "placeLabel", "objecttypeLabel", "image"] },
+    "head": { "vars": ["place", "placeLabel", "objecttypeLabel", "image", "location", "distance"] },
     "results": {
       "bindings": [
         {
           "place": { "value": "http://www.wikidata.org/entity/Q123" },
           "placeLabel": { "value": "Some place" },
           "objecttypeLabel": { "value": "desert" },
-          "image": { "value": "https://commons.wikimedia.org/...jpg" }
+          "image": { "value": "https://commons.wikimedia.org/...jpg" },
+          "location": { "value": "Point(27.25 28.66)" },
+          "distance": { "value": "2.1" }
         }
       ]
     }

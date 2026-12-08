@@ -5,6 +5,7 @@
 // Usage: node tools/build-map.mjs [input.json]   (defaults to fetching the CDN copy)
 
 import { writeFileSync } from 'node:fs';
+import { splitAntimeridianRing, ringsToPath } from './map-geometry.mjs';
 
 const W = 1440;
 const H = 720;
@@ -49,9 +50,8 @@ const project = ([lng, lat]) => [
 
 function ringToPath(ring) {
   if (ring.length < 3) return '';
-  return (
-    `M${ring.map((p) => project(p).join(' ')).join('L')}Z`
-  );
+  const projected = ring.map(project);
+  return ringsToPath(splitAntimeridianRing(projected, W, H));
 }
 
 const landPaths = [];

@@ -18,6 +18,14 @@ export const TOKENS = {
 
 const FONT = "'IBM Plex Mono', 'Courier New', monospace";
 
+const MAX_VALUE_CHARS = 64;
+
+function truncate(text, max = MAX_VALUE_CHARS) {
+  const str = String(text);
+  if (str.length <= max) return str;
+  return `${str.slice(0, max - 1).trimEnd()}…`;
+}
+
 function esc(text) {
   return String(text)
     .replaceAll('&', '&amp;')
@@ -26,16 +34,21 @@ function esc(text) {
     .replaceAll('"', '&quot;');
 }
 
-export function renderCard(fields) {
+export function renderCard(fields, { fonts = [] } = {}) {
+  const fontFaces = fonts.map((font) =>
+    `@font-face{font-family:'IBM Plex Mono';font-weight:${font.weight};src:url(data:font/woff2;base64,${font.base64}) format('woff2');}`
+  ).join('');
+  const defs = fontFaces ? `<defs><style>${fontFaces}</style></defs>` : '';
   const rows = fields.map((field, index) => {
     const y = 200 + index * 88;
     return [
       `<text x="80" y="${y}" font-family="${FONT}" font-size="11" letter-spacing="1.32" fill="${TOKENS['--k-label']}" font-weight="600">${esc(field.label)}</text>`,
-      `<text x="80" y="${y + 34}" font-family="${FONT}" font-size="24" fill="${TOKENS['--k-data']}">${esc(field.value)}</text>`,
+      `<text x="80" y="${y + 34}" font-family="${FONT}" font-size="24" fill="${TOKENS['--k-data']}">${esc(truncate(field.value))}</text>`,
     ].join('');
   }).join('');
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+${defs}
 <rect width="1200" height="630" fill="${TOKENS['--k-bg']}"/>
 <rect x="16" y="16" width="1168" height="598" fill="none" stroke="${TOKENS['--k-border-strong']}" stroke-width="1"/>
 <text x="80" y="96" font-family="${FONT}" font-size="11" letter-spacing="1.32" fill="${TOKENS['--k-label']}" font-weight="600">OPPOSITE ENTITY</text>

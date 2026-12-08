@@ -31,11 +31,15 @@ test('400 with a real-value message when params are missing', async () => {
   });
 });
 
-test('400 when params are not numeric', async () => {
+test('400 when params are not numeric or empty', async () => {
   await withServer(okStub, async (base) => {
     const { status, body } = await get(base, '/get_opposite?latitude=abc&longitude=xyz');
     assert.equal(status, 400);
     assert.match(body.error, /number/);
+
+    const empty = await get(base, '/get_opposite?latitude=&longitude=');
+    assert.equal(empty.status, 400);
+    assert.match(empty.body.error, /number/);
   });
 });
 

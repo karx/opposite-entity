@@ -45,6 +45,10 @@ test('returns clean values: no -0, no float artifacts', () => {
 test('rejects non-numeric input with TypeError', () => {
   assert.throws(() => computeAntipode('abc', '12'), TypeError);
   assert.throws(() => computeAntipode(undefined, undefined), TypeError);
+  assert.throws(() => computeAntipode('', ''), TypeError);
+  assert.throws(() => computeAntipode('   ', '0'), TypeError);
+  assert.throws(() => computeAntipode(null, 0), TypeError);
+  assert.throws(() => computeAntipode(true, false), TypeError);
 });
 
 test('rejects out-of-range coordinates with RangeError', () => {
