@@ -5,13 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Opposite Entity — what is on the other side of the Earth?</title>
 <meta name="description" content="Give any point on Earth. Opposite Entity computes the exact antipode and asks Wikidata what is catalogued within 10 km of it.">
-<link rel="stylesheet" href="/styles/tokens.css">
-<link rel="stylesheet" href="/styles/ui.css">
+<link rel="stylesheet" href="./styles/tokens.css">
+<link rel="stylesheet" href="./styles/ui.css">
 </head>
 <body>
 <header class="topbar">
   <span class="eyebrow">Opposite Entity</span>
-  <span class="meta">WIKIDATA · CC0</span>
+  <div class="topbar-right">
+    <button class="mode-badge" type="button" id="mode-toggle" aria-live="polite">Checking mode…</button>
+    <span class="meta">WIKIDATA · CC0</span>
+  </div>
 </header>
 
 <main class="page">
@@ -80,9 +83,9 @@
 
 <footer class="footer">
   <span>Data from Wikidata (CC0). Antipode: negate latitude, flip longitude across the antimeridian.</span>
-  <span>GET /get_opposite · GET /health</span>
+  <span id="transport-meta">CLIENT-SIDE WDQS · NO SERVER</span>
 </footer>
 
-<script type="module" src="/js/app.js"></script>
+<script type="module" src="./js/app.js"></script>
 </body>
 </html>

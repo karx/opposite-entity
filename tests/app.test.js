@@ -81,3 +81,11 @@ test('GET /health returns 200 ok', async () => {
     assert.equal(body.status, 'ok');
   });
 });
+
+test('CSP allows direct browser WDQS connections for client-only mode', async () => {
+  await withServer(okStub, async (base) => {
+    const res = await fetch(`${base}/`, { signal: AbortSignal.timeout(2000) });
+    const csp = res.headers.get('content-security-policy') || '';
+    assert.match(csp, /connect-src 'self' https:\/\/query\.wikidata\.org/);
+  });
+});
