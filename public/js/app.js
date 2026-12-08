@@ -6,8 +6,8 @@ import {
   projectLocalOffset,
 } from './coords.mjs';
 import { normalizeBindings, parseCoordsFromSearch, formatSearchQuery } from './results.mjs';
-import { buildCardFields } from './card-fields.mjs';
-import { renderCard } from './card-svg.mjs';
+import { buildCardFields, coarsenPoint, cardFilename } from './card-fields.mjs';
+import { renderCard, extractWorldMapPaths, CARD_WIDTH, CARD_HEIGHT } from './card-svg.mjs';
 import { createTransport, parseModeFromSearch } from './transport.mjs';
 
 const map = document.getElementById('map');
@@ -26,8 +26,12 @@ const resultsLayout = document.getElementById('results-layout');
 const localMapBox = document.getElementById('local-map');
 const resultsBox = document.getElementById('results');
 const shareBlock = document.getElementById('share-block');
+const sharePreview = document.getElementById('share-preview');
 const includeCoords = document.getElementById('include-coords');
+const shareNativeButton = document.getElementById('share-native');
 const shareButton = document.getElementById('share-image');
+const downloadButton = document.getElementById('download-image');
+const copyLinkButton = document.getElementById('copy-link');
 const shareStatus = document.getElementById('share-status');
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -62,6 +66,7 @@ const initialMode = urlMode || readStoredMode() || 'auto';
 const transport = createTransport({ initialMode });
 
 let mapSvg = null;
+let worldMapPaths = null;
 let lastSearch = null;
 let activeController = null;
 
@@ -126,7 +131,10 @@ function wireModeToggle() {
 async function loadMap() {
   const res = await fetch(WORLD_SVG_URL);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
+  const svgText = await res.text();
+  worldMapPaths = extractWorldMapPaths(svgText);
+  if (lastSearch) refreshCardPreview();
+  const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   mapSvg = doc.documentElement;
   map.replaceChildren(mapSvg);
   mapSvg.addEventListener('click', onMapClick);
@@ -319,6 +327,7 @@ function renderResults(items) {
 
 function clearResultsState() {
   lastSearch = null;
+  clearCardPreview();
   clearMarker('antipode');
   clearEntityDots();
   summaryBar.hidden = true;
@@ -337,6 +346,7 @@ function toCardBindings(items) {
     place: { value: item.uri || `http://www.wikidata.org/entity/${item.id}` },
     placeLabel: { value: item.name },
     ...(item.type ? { objecttypeLabel: { value: item.type } } : {}),
+    ...(item.distanceKm !== null ? { distanceKm: item.distanceKm } : {}),
   }));
 }
 
@@ -386,10 +396,12 @@ async function search() {
       latitude: numLat,
       longitude: numLng,
       antipode: body.antipode,
+      items,
       bindings: toCardBindings(items),
     };
     shareBlock.hidden = false;
     shareStatus.textContent = '';
+    refreshCardPreview();
 
     window.history.replaceState(null, '', formatSearchQuery(numLat, numLng, { mode: urlMode }));
     const modeNote = body.fellBack ? ' (fell back to client-only mode)' : '';
@@ -436,6 +448,7 @@ function wirePresets() {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         locateButton.disabled = false;
+        includeCoords.checked = false;
         latInput.value = String(Number(position.coords.latitude.toFixed(4)));
         lngInput.value = String(Number(position.coords.longitude.toFixed(4)));
         search();
@@ -452,33 +465,53 @@ function wirePresets() {
 /* ---- share snapshot ---- */
 
 let fontCache = null;
+let fontPromise = null;
+let previewObjectUrl = null;
+let cardRenderSeq = 0;
+let cachedCard = null;
 
-async function loadFonts() {
-  if (fontCache) return fontCache;
-  fontCache = await Promise.all([400, 600, 700].map(async (weight) => {
+function loadFonts() {
+  if (fontCache) return Promise.resolve(fontCache);
+  if (fontPromise) return fontPromise;
+  fontPromise = Promise.all([400, 600, 700].map(async (weight) => {
     const fontUrl = new URL(`../assets/fonts/ibm-plex-mono-latin-${weight}-normal.woff2`, import.meta.url);
     const res = await fetch(fontUrl);
+    if (!res.ok) throw new Error(`Font load failed: HTTP ${res.status}`);
     const buffer = new Uint8Array(await res.arrayBuffer());
     let binary = '';
     for (let i = 0; i < buffer.length; i += 8192) {
       binary += String.fromCharCode(...buffer.subarray(i, i + 8192));
     }
     return { weight, base64: btoa(binary) };
-  }));
-  return fontCache;
+  })).then((fonts) => {
+    fontCache = fonts;
+    return fonts;
+  }).catch((error) => {
+    fontPromise = null;
+    throw error;
+  });
+  return fontPromise;
 }
 
 function svgToPngBlob(svgString, width, height) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(new Blob([svgString], { type: 'image/svg+xml' }));
     const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('rasterization failed'))), 'image/png');
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') {
+          await img.decode().catch(() => {});
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('rasterization failed'))), 'image/png');
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        reject(error);
+      }
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -488,12 +521,14 @@ function svgToPngBlob(svgString, width, height) {
   });
 }
 
-function downloadBlob(blob) {
+function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'opposite-entity.png';
+  anchor.download = filename;
+  document.body.appendChild(anchor);
   anchor.click();
+  anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
@@ -502,42 +537,142 @@ function setShareStatus(message, isError = false) {
   shareStatus.classList.toggle('error', isError);
 }
 
-function updateShareButtonLabel() {
-  if (navigator.canShare) {
-    shareButton.textContent = 'Share image';
-  } else if (navigator.clipboard && window.ClipboardItem) {
-    shareButton.textContent = 'Copy share image';
-  } else {
-    shareButton.textContent = 'Download share image';
+function supportsFileShare() {
+  if (typeof navigator.canShare !== 'function' || typeof File !== 'function') return false;
+  try {
+    const probe = new File([new Uint8Array(1)], 'probe.png', { type: 'image/png' });
+    return navigator.canShare({ files: [probe] });
+  } catch {
+    return false;
   }
 }
 
-async function shareSnapshot() {
-  if (!lastSearch) return;
-  shareButton.disabled = true;
-  setShareStatus('Rendering the card …');
-  try {
-    const fields = buildCardFields({ ...lastSearch, includeCoordinates: includeCoords.checked });
-    const fonts = await loadFonts();
-    const svg = renderCard(fields, { fonts });
-    const blob = await svgToPngBlob(svg, 1200, 630);
-    const file = new File([blob], 'opposite-entity.png', { type: 'image/png' });
-    const summary = fields.find((f) => f.key === 'results').value;
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Opposite Entity', text: `Antipode lookup: ${summary}` });
-      setShareStatus('Shared.');
-    } else if (navigator.clipboard && window.ClipboardItem) {
-      try {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        setShareStatus('Image copied to clipboard.');
-      } catch {
-        downloadBlob(blob);
-        setShareStatus('Clipboard unavailable — image downloaded.');
+function supportsClipboardImage() {
+  return Boolean(navigator.clipboard?.write && typeof window.ClipboardItem === 'function');
+}
+
+function updateShareActions() {
+  shareNativeButton.hidden = !supportsFileShare();
+  shareButton.hidden = !supportsClipboardImage();
+}
+
+function setPreviewSvg(svg) {
+  if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+  previewObjectUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  sharePreview.src = previewObjectUrl;
+}
+
+function clearCardPreview() {
+  cardRenderSeq += 1;
+  cachedCard = null;
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = null;
+  }
+  sharePreview.removeAttribute('src');
+}
+
+function buildCurrentCardData() {
+  const include = includeCoords.checked;
+  const fields = buildCardFields({ ...lastSearch, includeCoordinates: include });
+  const markers = include
+    ? {
+        point: coarsenPoint(lastSearch.latitude, lastSearch.longitude),
+        antipode: coarsenPoint(lastSearch.antipode.latitude, lastSearch.antipode.longitude),
       }
-    } else {
-      downloadBlob(blob);
-      setShareStatus('Image downloaded.');
+    : null;
+  const radar = { antipode: lastSearch.antipode, items: lastSearch.items };
+  const summary = fields.find((f) => f.key === 'results').value;
+  const filename = cardFilename(lastSearch);
+  return { fields, markers, radar, summary, filename };
+}
+
+function refreshCardPreview() {
+  if (!lastSearch) return;
+  const seq = ++cardRenderSeq;
+  const { fields, markers, radar, summary, filename } = buildCurrentCardData();
+
+  if (fontCache) {
+    const svg = renderCard(fields, { fonts: fontCache, worldMap: worldMapPaths, radar, markers });
+    setPreviewSvg(svg);
+    const pngPromise = svgToPngBlob(svg, CARD_WIDTH, CARD_HEIGHT);
+    const entry = { seq, blob: null, pngPromise, filename, summary };
+    cachedCard = entry;
+    pngPromise.then((blob) => {
+      if (cachedCard === entry) entry.blob = blob;
+    }).catch(() => {
+      if (cachedCard === entry) cachedCard = null;
+    });
+    return;
+  }
+
+  // Show an immediate preview while fonts load, then upgrade and rasterize.
+  setPreviewSvg(renderCard(fields, { worldMap: worldMapPaths, radar, markers }));
+  const pngPromise = loadFonts()
+    .catch(() => [])
+    .then((fonts) => {
+      const svg = renderCard(fields, { fonts, worldMap: worldMapPaths, radar, markers });
+      if (seq === cardRenderSeq) setPreviewSvg(svg);
+      return svgToPngBlob(svg, CARD_WIDTH, CARD_HEIGHT);
+    });
+
+  const entry = { seq, blob: null, pngPromise, filename, summary };
+  cachedCard = entry;
+  pngPromise.then((blob) => {
+    if (cachedCard === entry) entry.blob = blob;
+  }).catch(() => {
+    if (cachedCard === entry) cachedCard = null;
+  });
+}
+
+function getCardEntry() {
+  if (!cachedCard) refreshCardPreview();
+  return cachedCard;
+}
+
+function setShareButtonsDisabled(disabled) {
+  shareNativeButton.disabled = disabled;
+  shareButton.disabled = disabled;
+  downloadButton.disabled = disabled;
+  copyLinkButton.disabled = disabled;
+}
+
+async function copyShareImage() {
+  if (!lastSearch) return;
+  const entry = getCardEntry();
+  setShareButtonsDisabled(true);
+  setShareStatus('Copying image …');
+  try {
+    // Pass Blob (if pre-rendered) or Promise<Blob> synchronously inside ClipboardItem to preserve Safari user activation.
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': entry.blob || entry.pngPromise })]);
+    setShareStatus('Image copied to clipboard.');
+  } catch (error) {
+    try {
+      const blob = entry.blob || await entry.pngPromise;
+      downloadBlob(blob, entry.filename);
+      setShareStatus('Clipboard unavailable — PNG downloaded.');
+    } catch (renderError) {
+      setShareStatus(`Copy failed: ${renderError.message || error.message}`, true);
     }
+  } finally {
+    setShareButtonsDisabled(false);
+  }
+}
+
+async function nativeShareImage() {
+  if (!lastSearch) return;
+  const entry = getCardEntry();
+  setShareButtonsDisabled(true);
+  setShareStatus('Opening share sheet …');
+  try {
+    const blob = entry.blob || await entry.pngPromise;
+    const file = new File([blob], entry.filename, { type: 'image/png' });
+    await navigator.share({
+      files: [file],
+      title: 'Opposite Entity',
+      text: `Antipode lookup: ${entry.summary}`,
+    });
+    setShareStatus('Shared.');
   } catch (error) {
     if (error && error.name === 'AbortError') {
       setShareStatus('Share cancelled.');
@@ -545,15 +680,65 @@ async function shareSnapshot() {
       setShareStatus(`Share failed: ${error.message}`, true);
     }
   } finally {
-    shareButton.disabled = false;
+    setShareButtonsDisabled(false);
   }
 }
 
-updateShareButtonLabel();
+async function downloadShareImage() {
+  if (!lastSearch) return;
+  const entry = getCardEntry();
+  setShareButtonsDisabled(true);
+  setShareStatus('Preparing PNG …');
+  try {
+    const blob = entry.blob || await entry.pngPromise;
+    downloadBlob(blob, entry.filename);
+    setShareStatus(`Downloaded ${entry.filename}.`);
+  } catch (error) {
+    setShareStatus(`Download failed: ${error.message}`, true);
+  } finally {
+    setShareButtonsDisabled(false);
+  }
+}
+
+async function copyShareLink() {
+  if (!lastSearch) return;
+  const shareUrl = new URL(
+    formatSearchQuery(lastSearch.latitude, lastSearch.longitude, { mode: urlMode }),
+    window.location.href
+  ).toString();
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(shareUrl);
+    } else {
+      const input = document.createElement('input');
+      input.value = shareUrl;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      const ok = document.execCommand('copy');
+      input.remove();
+      if (!ok) throw new Error('clipboard unavailable');
+    }
+    setShareStatus('Link copied to clipboard.');
+  } catch (error) {
+    setShareStatus(`Copy link failed: ${error.message}`, true);
+  }
+}
+
+updateShareActions();
 updateModeUI();
 wireModeToggle();
 wirePresets();
-shareButton.addEventListener('click', shareSnapshot);
+includeCoords.addEventListener('change', () => {
+  shareStatus.textContent = '';
+  refreshCardPreview();
+});
+shareNativeButton.addEventListener('click', nativeShareImage);
+shareButton.addEventListener('click', copyShareImage);
+downloadButton.addEventListener('click', downloadShareImage);
+copyLinkButton.addEventListener('click', copyShareLink);
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
