@@ -1,17 +1,22 @@
 {
-  "name": "geo-query",
-  "version": "1.0.0",
-  "description": "",
+  "name": "opposite-entity",
+  "version": "2.0.0",
+  "description": "Given your latitude and longitude, find what exists on the exact opposite side of the Earth, using Wikidata",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node index.js",
+    "test": "node --test"
   },
-  "author": "",
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/karx/opposite-entity.git"
+  },
+  "author": "karx",
   "license": "MIT",
   "dependencies": {
-    "body-parser": "^1.19.0",
-    "express": "^4.17.1",
-    "isomorphic-fetch": "^2.2.1",
-    "sparql-http-client": "^1.1.1"
+    "express": "^4.17.1"
   }
 }

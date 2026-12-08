@@ -1,49 +1,38 @@
-// var SparqlHttp = require('sparql-http-client');
-var fetch = require('isomorphic-fetch')
-// SparqlHttp.fetch = fetch;
-// var endpoint = new SparqlHttp({endpointUrl: 'https://query.wikidata.org/sparql'})
+'use strict';
 
-// module.exports = async (value) => {
-//     return endpoint.selectQuery(value);
-// }
-    
+const WDQS_ENDPOINT = 'https://query.wikidata.org/sparql';
+const USER_AGENT = 'opposite-entity/2.0 (https://github.com/karx/opposite-entity; node)';
+const TIMEOUT_MS = 10000;
+
 class SPARQLQueryDispatcher {
-	constructor( endpoint ) {
-		this.endpoint = endpoint;
-	}
+  constructor({ endpointUrl = WDQS_ENDPOINT, fetchImpl = fetch, userAgent = USER_AGENT, timeoutMs = TIMEOUT_MS } = {}) {
+    this.endpointUrl = endpointUrl;
+    this.fetchImpl = fetchImpl;
+    this.userAgent = userAgent;
+    this.timeoutMs = timeoutMs;
+  }
 
-	query( sparqlQuery ) {
-		const fullUrl = this.endpoint + '?query=' + encodeURIComponent( sparqlQuery );
-		const headers = { 'Accept': 'application/sparql-results+json' };
-
-		return fetch( fullUrl, { headers } ).then( body => body.json() );
-	}
+  async query(sparqlQuery) {
+    const fullUrl = `${this.endpointUrl}?query=${encodeURIComponent(sparqlQuery)}`;
+    const headers = {
+      Accept: 'application/sparql-results+json',
+      'User-Agent': this.userAgent,
+    };
+    const response = await this.fetchImpl(fullUrl, {
+      headers,
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    if (!response.ok) {
+      throw new Error(`WDQS HTTP ${response.status}`);
+    }
+    return response.json();
+  }
 }
 
-const endpointUrl = 'https://query.wikidata.org/sparql';
+const queryDispatcher = new SPARQLQueryDispatcher();
 
-const queryDispatcher = new SPARQLQueryDispatcher( endpointUrl );
-// queryDispatcher.query( sparqlQuery ).then( console.log );
-
-        
-module.exports = async (value) => {
-    return queryDispatcher.query( value )
+async function queryWikidata(sparqlQuery) {
+  return queryDispatcher.query(sparqlQuery);
 }
-     
 
-// endpoint.selectQuery(query)
-//     .then( (result) => {
-//         console.log(result);
-//         return result.text();
-//     })
-//     .then( (result) => {
-//         // parse the body for pretty print
-//         console.log(result)
-//         var result = JSON.parse(result)
-
-//         // output the complete result object
-//         console.log(JSON.stringify(result, null, ' '))
-
-//     }).catch( (reason) => {
-//         console.error(reason);
-//     });
+module.exports = { SPARQLQueryDispatcher, queryWikidata };

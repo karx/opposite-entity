@@ -1,58 +1,59 @@
-var awaitSparql = require('./await-sparql');
-const express = require('express')
-const bodyParser = require('body-parser')
-const app = express()
-app.use(bodyParser.urlencoded({ extended: false }))
+'use strict';
 
+const path = require('node:path');
+const express = require('express');
+const { computeAntipode } = require('./lib/antipode');
+const { buildAntipodeQuery } = require('./lib/query');
+const awaitSparql = require('./await-sparql').queryWikidata;
 
-// async function main() {
-//     var data = await awaitSparql(sparqlQuery);
-//     console.log(data);
-// }
-// main();
-function generateQueryForOpposite(lat, long) {
-    console.log(`Starting with lat: ${lat}, lng: ${long}`);
+function createApp(queryWikidata = awaitSparql) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use((request, response, next) => {
+    response.setHeader('Content-Security-Policy', [
+      "default-src 'none'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data: blob:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
+    ].join('; '));
+    next();
+  });
+  app.use(express.static(path.join(__dirname, 'public')));
 
-    var opposite_lat = -lat;
-    var opposite_long = long > 0 ? (180 - long) : (180 + Number(long));
-    
-    console.log(`Looking for lat: ${opposite_lat}, lng: ${opposite_long}`);
-    const sparqlQuery = ` SELECT ?place ?placeLabel ?objecttypeLabel ?image
-    WHERE
-    {
-      ?place wdt:P31 ?objecttype .
+  app.get('/health', (request, response) => {
+    response.send({ status: 'ok' });
+  });
 
-       # Search by Nearest
-  SERVICE wikibase:around { 
-    ?place wdt:P625 ?location . 
-    bd:serviceParam wikibase:center "Point(${opposite_long} ${opposite_lat})"^^geo:wktLiteral .
-    bd:serviceParam wikibase:radius "10" . 
-    bd:serviceParam wikibase:distance ?distance .
-  }
-      SERVICE wikibase:label { bd:serviceParam wikibase:language "en" }
-      OPTIONAL { ?place wdt:P18 ?image }  
-   } 
-Order by  ?distance
+  app.get('/get_opposite', async (request, response) => {
+    try {
+      const { latitude, longitude } = request.query;
+      const antipode = computeAntipode(latitude, longitude);
+      const sparqlQuery = buildAntipodeQuery(antipode.latitude, antipode.longitude);
+      const data = await queryWikidata(sparqlQuery);
+      response.send({ antipode, response: data });
+    } catch (error) {
+      if (error instanceof TypeError || error instanceof RangeError) {
+        response.status(400).send({ error: error.message });
+      } else {
+        const message = error && error.message ? error.message : 'unknown upstream failure';
+        response.status(502).send({ error: `Wikidata query failed: ${message}` });
+      }
+    }
+  });
 
-    `;
-    return sparqlQuery;
-
+  return app;
 }
 
-app.get('/get_opposite', async (request, response) => {
-    console.log(request.query);
-    var currentLatitude = request.query.latitude;
-    var currentLongitude = request.query.longitude;
-    console.log(request.query);
-    var sparqlQuery = generateQueryForOpposite(currentLatitude, currentLongitude);
-    var data = await awaitSparql(sparqlQuery);
-    console.log(data.results.bindings.length);
-    response.send({response: data});
-});
+module.exports = { createApp };
 
-app.listen(3147, function (err) {
-    if (err) {
-        throw err
-    }
-    console.log('Server started on port 3147')
-})
+if (require.main === module) {
+  const port = process.env.PORT || 3147;
+  createApp().listen(port, () => {
+    console.log(`Server started on port ${port}`);
+  });
+}

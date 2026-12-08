@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Opposite Entity — what is on the other side of the Earth?</title>
+<meta name="description" content="Give any point on Earth. Opposite Entity computes the exact antipode and asks Wikidata what is catalogued within 10 km of it.">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/ui.css">
+</head>
+<body>
+<header class="topbar">
+  <span class="eyebrow">Opposite Entity</span>
+  <span class="meta">WIKIDATA · CC0</span>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <span class="eyebrow">Antipode lookup</span>
+    <h1>What is on the other side of the Earth?</h1>
+    <p>Pick any point. We compute the exact opposite point and ask Wikidata what is catalogued within 10 km of it.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="pick-title">
+    <span class="eyebrow" id="pick-title">Pick a point — click the map, or type coordinates</span>
+    <div class="map-wrap">
+      <div id="map" role="img" aria-label="Equirectangular world map. Click to choose a point, or use the coordinate inputs below for keyboard entry."></div>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span class="key"><span class="swatch you"></span> your point</span>
+      <span class="key"><span class="swatch antipode"></span> its antipode</span>
+      <span class="key"><span class="swatch entity"></span> catalogued places</span>
+    </div>
+    <div class="presets" aria-label="Quick coordinate presets">
+      <span class="presets-label">Try land pairs</span>
+      <button class="preset" type="button" data-lat="40.4168" data-lng="-3.7038">Madrid</button>
+      <button class="preset" type="button" data-lat="31.2304" data-lng="121.4737">Shanghai</button>
+      <button class="preset" type="button" data-lat="4.711" data-lng="-74.0721">Bogotá</button>
+      <button class="preset" type="button" data-lat="-36.8485" data-lng="174.7633">Auckland</button>
+      <button class="preset geo" type="button" id="locate">Use my location</button>
+    </div>
+    <form class="coords-form" id="coords-form">
+      <div class="field">
+        <label for="latitude">Latitude</label>
+        <input id="latitude" name="latitude" type="text" inputmode="decimal" autocomplete="off" placeholder="-90 … 90" required>
+      </div>
+      <div class="field">
+        <label for="longitude">Longitude</label>
+        <input id="longitude" name="longitude" type="text" inputmode="decimal" autocomplete="off" placeholder="-180 … 180" required>
+      </div>
+      <button class="action" type="submit" id="find">Find antipode</button>
+    </form>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="results-title">
+    <span class="eyebrow" id="results-title">Antipode results</span>
+    <div class="summary" id="summary" hidden>
+      <span class="summary-item">Antipode <span class="value" id="antipode-readout"></span></span>
+      <span class="summary-item" id="summary-count"></span>
+    </div>
+    <div class="results-layout no-inset" id="results-layout">
+      <div class="local-map" id="local-map" hidden aria-label="10 km radius radar view centered on the antipode"></div>
+      <div class="results" id="results">
+        <p class="idle">No search yet — click the map, try a land pair, or type coordinates.</p>
+      </div>
+    </div>
+    <div class="share" id="share-block" hidden>
+      <label class="optin">
+        <input type="checkbox" id="include-coords">
+        <span class="hint">Include my point and its antipode in the share image, coarsened to ~11 km</span>
+      </label>
+      <div class="share-actions">
+        <button class="secondary" type="button" id="share-image">Copy share image</button>
+      </div>
+      <p class="status" id="share-status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Data from Wikidata (CC0). Antipode: negate latitude, flip longitude across the antimeridian.</span>
+  <span>GET /get_opposite · GET /health</span>
+</footer>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
