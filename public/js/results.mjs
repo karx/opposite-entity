@@ -76,6 +76,7 @@ export function parseCoordsFromSearch(search) {
   return { latitude, longitude };
 }
 
-export function formatSearchQuery(latitude, longitude) {
-  return `?lat=${encodeURIComponent(String(latitude))}&lng=${encodeURIComponent(String(longitude))}`;
+export function formatSearchQuery(latitude, longitude, { mode } = {}) {
+  const base = `?lat=${encodeURIComponent(String(latitude))}&lng=${encodeURIComponent(String(longitude))}`;
+  return mode ? `${base}&mode=${encodeURIComponent(String(mode))}` : base;
 }

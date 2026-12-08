@@ -29,7 +29,7 @@ test('map container avoids invalid role="application" without keyboard controls'
   assert.ok(!html.includes('role="application"'), 'map should not use role="application" without keyboard handlers');
 });
 
-test('ui.css styles legend swatches, summary, idle state, share block, presets, and local radar inset', () => {
+test('ui.css styles legend swatches, summary, idle state, share block, presets, local radar inset, and mode badge', () => {
   for (const selector of [
     '.swatch.you',
     '.swatch.antipode',
@@ -39,15 +39,23 @@ test('ui.css styles legend swatches, summary, idle state, share block, presets, 
     '.share',
     '.presets',
     '.local-map',
+    '.mode-badge',
   ]) {
     assert.ok(uiCss.includes(selector), `ui.css is missing styling for ${selector}`);
   }
 });
 
-test('index.html exposes presets, geolocation button, summary readout, local radar inset, and share block', () => {
-  for (const required of ['data-lat=', 'id="locate"', 'id="summary"', 'id="local-map"', 'id="share-block"']) {
+test('index.html exposes presets, geolocation button, summary readout, local radar inset, share block, and mode toggle', () => {
+  for (const required of ['data-lat=', 'id="locate"', 'id="summary"', 'id="local-map"', 'id="share-block"', 'id="mode-toggle"', 'id="transport-meta"']) {
     assert.ok(html.includes(required), `index.html is missing ${required}`);
   }
+});
+
+test('static assets use subpath-safe relative paths (GitHub Pages compatible)', () => {
+  assert.ok(!/(?:href|src)="\//.test(html), 'index.html must not use root-relative / asset paths');
+  assert.ok(!appJs.includes("'/assets/"), 'app.js must resolve assets via import.meta.url, not root-relative /assets/');
+  assert.ok(!appJs.includes("`/assets/"), 'app.js must resolve assets via import.meta.url, not root-relative /assets/');
+  assert.ok(!appJs.includes("'/get_opposite"), 'app.js must route lookups through transport.mjs');
 });
 
 test('app.js guards concurrent searches with AbortController and renders clickable Wikidata links', () => {

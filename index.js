@@ -16,7 +16,7 @@ function createApp(queryWikidata = awaitSparql) {
       "style-src 'self'",
       "img-src 'self' data: blob:",
       "font-src 'self'",
-      "connect-src 'self'",
+      "connect-src 'self' https://query.wikidata.org",
       "base-uri 'none'",
       "frame-ancestors 'none'",
       "form-action 'self'",

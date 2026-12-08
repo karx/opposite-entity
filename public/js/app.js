@@ -8,8 +8,11 @@ import {
 import { normalizeBindings, parseCoordsFromSearch, formatSearchQuery } from './results.mjs';
 import { buildCardFields } from './card-fields.mjs';
 import { renderCard } from './card-svg.mjs';
+import { createTransport, parseModeFromSearch } from './transport.mjs';
 
 const map = document.getElementById('map');
+const modeToggle = document.getElementById('mode-toggle');
+const transportMeta = document.getElementById('transport-meta');
 const form = document.getElementById('coords-form');
 const latInput = document.getElementById('latitude');
 const lngInput = document.getElementById('longitude');
@@ -30,13 +33,98 @@ const shareStatus = document.getElementById('share-status');
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RADAR_SIZE = 200;
 const RADAR_RADIUS_KM = 10;
+const MODE_STORAGE_KEY = 'opposite-entity:mode';
+const WORLD_SVG_URL = new URL('../assets/world.svg', import.meta.url);
+
+function readStoredMode() {
+  try {
+    const saved = window.localStorage?.getItem(MODE_STORAGE_KEY);
+    return saved === 'direct' || saved === 'server' ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredMode(mode) {
+  try {
+    if (mode === 'direct' || mode === 'server') {
+      window.localStorage?.setItem(MODE_STORAGE_KEY, mode);
+    } else {
+      window.localStorage?.removeItem(MODE_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted/private contexts.
+  }
+}
+
+const urlMode = parseModeFromSearch(window.location.search);
+const initialMode = urlMode || readStoredMode() || 'auto';
+const transport = createTransport({ initialMode });
 
 let mapSvg = null;
 let lastSearch = null;
 let activeController = null;
 
+function updateModeUI() {
+  const { activeMode, serverAvailable } = transport.getState();
+  const isDirect = activeMode === 'direct';
+
+  modeToggle.classList.toggle('direct', isDirect);
+  modeToggle.classList.toggle('server', !isDirect);
+  modeToggle.setAttribute('aria-pressed', String(isDirect));
+
+  if (isDirect) {
+    modeToggle.textContent = 'Client-only · No server';
+    modeToggle.title = serverAvailable === true
+      ? 'Querying Wikidata directly from your browser. Click to switch to server mode.'
+      : 'No backend server detected — querying Wikidata directly from your browser. Click to re-check server.';
+    transportMeta.textContent = 'CLIENT-SIDE WDQS · NO SERVER';
+  } else {
+    modeToggle.textContent = 'Server · /get_opposite';
+    modeToggle.title = 'Querying via server proxy. Click to switch to browser-only (no-server) mode.';
+    transportMeta.textContent = 'GET /get_opposite · GET /health';
+  }
+}
+
+function wireModeToggle() {
+  modeToggle.addEventListener('click', async () => {
+    const { activeMode, serverAvailable } = transport.getState();
+    if (activeMode === 'server') {
+      transport.setMode('direct');
+      if (!urlMode) writeStoredMode('direct');
+      updateModeUI();
+      setStatus('Switched to client-only mode — querying Wikidata directly from your browser.');
+      return;
+    }
+
+    if (serverAvailable === true) {
+      transport.setMode('server');
+      if (!urlMode) writeStoredMode('server');
+      updateModeUI();
+      setStatus('Switched to server mode (/get_opposite).');
+      return;
+    }
+
+    modeToggle.disabled = true;
+    modeToggle.textContent = 'Checking server…';
+    const next = await transport.detect({ force: true });
+    modeToggle.disabled = false;
+    if (next.serverAvailable) {
+      transport.setMode('server');
+      if (!urlMode) writeStoredMode('server');
+      updateModeUI();
+      setStatus('Server detected — switched to server mode (/get_opposite).');
+    } else {
+      transport.setMode('auto');
+      if (!urlMode) writeStoredMode(null);
+      updateModeUI();
+      setStatus('No backend server detected — staying in client-only mode.');
+    }
+  });
+}
+
 async function loadMap() {
-  const res = await fetch('/assets/world.svg');
+  const res = await fetch(WORLD_SVG_URL);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
   mapSvg = doc.documentElement;
@@ -276,19 +364,10 @@ async function search() {
   setStatus(`Searching the antipode of ${lat}, ${lng} …`);
 
   try {
-    const res = await fetch(
-      `/get_opposite?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}`,
-      { signal: controller.signal }
-    );
-    const body = await res.json();
+    const body = await transport.lookup(lat, lng, { signal: controller.signal });
     if (controller.signal.aborted) return;
 
-    if (!res.ok) {
-      setStatus(body.error || `HTTP ${res.status}`, true);
-      clearResultsState();
-      return;
-    }
-
+    updateModeUI();
     const items = normalizeBindings(body.response?.results?.bindings || []);
     setMarker('you', numLat, numLng);
     setMarker('antipode', body.antipode.latitude, body.antipode.longitude);
@@ -312,13 +391,16 @@ async function search() {
     shareBlock.hidden = false;
     shareStatus.textContent = '';
 
-    window.history.replaceState(null, '', formatSearchQuery(numLat, numLng));
+    window.history.replaceState(null, '', formatSearchQuery(numLat, numLng, { mode: urlMode }));
+    const modeNote = body.fellBack ? ' (fell back to client-only mode)' : '';
     setStatus(count === 0
-      ? 'Antipode found in open water.'
-      : `${count} ${count === 1 ? 'place is' : 'places are'} catalogued within 10 km of the antipode, nearest first.`);
+      ? `Antipode found in open water.${modeNote}`
+      : `${count} ${count === 1 ? 'place is' : 'places are'} catalogued within 10 km of the antipode, nearest first.${modeNote}`);
   } catch (error) {
     if (error && error.name === 'AbortError') return;
-    setStatus(`Network error: ${error.message}`, true);
+    updateModeUI();
+    const isNetworkError = error instanceof TypeError && /fetch|network|load failed/i.test(error.message || '');
+    setStatus(isNetworkError ? `Network error: ${error.message}` : error.message, true);
     clearResultsState();
   } finally {
     if (activeController === controller) {
@@ -374,7 +456,8 @@ let fontCache = null;
 async function loadFonts() {
   if (fontCache) return fontCache;
   fontCache = await Promise.all([400, 600, 700].map(async (weight) => {
-    const res = await fetch(`/assets/fonts/ibm-plex-mono-latin-${weight}-normal.woff2`);
+    const fontUrl = new URL(`../assets/fonts/ibm-plex-mono-latin-${weight}-normal.woff2`, import.meta.url);
+    const res = await fetch(fontUrl);
     const buffer = new Uint8Array(await res.arrayBuffer());
     let binary = '';
     for (let i = 0; i < buffer.length; i += 8192) {
@@ -467,6 +550,8 @@ async function shareSnapshot() {
 }
 
 updateShareButtonLabel();
+updateModeUI();
+wireModeToggle();
 wirePresets();
 shareButton.addEventListener('click', shareSnapshot);
 
@@ -474,5 +559,9 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   search();
 });
+
+if (initialMode === 'auto') {
+  transport.detect().then(updateModeUI);
+}
 
 loadMap().catch((error) => setStatus(`Map failed to load: ${error.message}`, true));

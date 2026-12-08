@@ -69,4 +69,5 @@ test('parses valid lat/lng from URL query string and rejects invalid params', ()
 
 test('formats clean search query strings', () => {
   assert.equal(formatSearchQuery(31.23, 121.47), '?lat=31.23&lng=121.47');
+  assert.equal(formatSearchQuery(31.23, 121.47, { mode: 'direct' }), '?lat=31.23&lng=121.47&mode=direct');
 });

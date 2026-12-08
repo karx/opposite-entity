@@ -32,6 +32,30 @@ body {
 }
 .topbar .eyebrow { color: var(--k-label); }
 .topbar .meta { color: var(--k-dim-text); font-size: var(--k-fs-xs); }
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s3);
+  flex-wrap: wrap;
+}
+.mode-badge {
+  font-family: var(--k-font);
+  font-size: var(--k-fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--k-track-caps);
+  background: var(--k-card);
+  color: var(--k-dim-text);
+  border: 1px solid var(--k-border-strong);
+  padding: var(--k-s1) var(--k-s2);
+  min-height: 28px;
+  cursor: pointer;
+  transition: border-color var(--k-fast), color var(--k-fast);
+}
+.mode-badge.direct { border-color: var(--k-geo); color: var(--k-geo); }
+.mode-badge.server { border-color: var(--k-select); color: var(--k-select); }
+.mode-badge:hover { border-color: var(--k-accent); color: var(--k-accent); }
+.mode-badge:disabled { border-color: var(--k-dim); color: var(--k-dim-text); cursor: wait; }
 
 .page { max-width: 1240px; margin: 0 auto; padding: var(--k-s8) var(--k-s4) var(--k-s16); }
 
