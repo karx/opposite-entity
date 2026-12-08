@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const appJs = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
@@ -29,7 +30,7 @@ test('map container avoids invalid role="application" without keyboard controls'
   assert.ok(!html.includes('role="application"'), 'map should not use role="application" without keyboard handlers');
 });
 
-test('ui.css styles legend swatches, summary, idle state, share block, presets, local radar inset, and mode badge', () => {
+test('ui.css styles legend swatches, summary, idle state, share block, share preview, presets, local radar inset, and mode badge', () => {
   for (const selector of [
     '.swatch.you',
     '.swatch.antipode',
@@ -37,6 +38,7 @@ test('ui.css styles legend swatches, summary, idle state, share block, presets, 
     '.summary',
     '.results .idle',
     '.share',
+    '.share-preview',
     '.presets',
     '.local-map',
     '.mode-badge',
@@ -45,8 +47,21 @@ test('ui.css styles legend swatches, summary, idle state, share block, presets, 
   }
 });
 
-test('index.html exposes presets, geolocation button, summary readout, local radar inset, share block, and mode toggle', () => {
-  for (const required of ['data-lat=', 'id="locate"', 'id="summary"', 'id="local-map"', 'id="share-block"', 'id="mode-toggle"', 'id="transport-meta"']) {
+test('index.html exposes presets, geolocation button, summary readout, local radar inset, share preview & actions, and mode toggle', () => {
+  for (const required of [
+    'data-lat=',
+    'id="locate"',
+    'id="summary"',
+    'id="local-map"',
+    'id="share-block"',
+    'id="share-preview"',
+    'id="share-native"',
+    'id="share-image"',
+    'id="download-image"',
+    'id="copy-link"',
+    'id="mode-toggle"',
+    'id="transport-meta"',
+  ]) {
     assert.ok(html.includes(required), `index.html is missing ${required}`);
   }
 });
@@ -62,4 +77,38 @@ test('app.js guards concurrent searches with AbortController and renders clickab
   assert.ok(appJs.includes('AbortController'), 'app.js must abort superseded searches');
   assert.ok(appJs.includes('normalizeBindings'), 'app.js must normalize/dedupe bindings');
   assert.ok(appJs.includes('noopener'), 'external Wikidata links must set rel="noopener noreferrer"');
+});
+
+test('app.js hardens share-card rendering, capability detection, and geolocation privacy', () => {
+  assert.ok(appJs.includes('canShare({ files:'), 'app.js must test file-sharing capability, not just canShare existence');
+  assert.ok(appJs.includes('img.decode'), 'app.js should await img.decode before canvas rasterization');
+  assert.ok(appJs.includes('Font load failed'), 'loadFonts must validate HTTP status before caching');
+  assert.ok(appJs.includes('includeCoords.checked = false'), 'geolocation must reset coordinate opt-in');
+});
+
+test('GitHub Pages workflow tests the suite and deploys a self-contained public/ directory', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /pages:\s*write/);
+  assert.match(workflow, /id-token:\s*write/);
+  assert.match(workflow, /run:\s*npm test/);
+  assert.match(workflow, /actions\/upload-pages-artifact@v3/);
+  assert.match(workflow, /path:\s*public/);
+  assert.match(workflow, /actions\/deploy-pages@v4/);
+
+  assert.ok(existsSync(fileURLToPath(new URL('../public/.nojekyll', import.meta.url))), 'public/.nojekyll should exist');
+
+  // Verify every relative static asset referenced in index.html and tokens.css exists in public/.
+  const htmlRefs = [...html.matchAll(/(?:href|src)="(\.[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(htmlRefs.length >= 3, 'index.html should reference relative stylesheets and script');
+  for (const ref of htmlRefs) {
+    const resolved = fileURLToPath(new URL(ref, new URL('../public/index.html', import.meta.url)));
+    assert.ok(existsSync(resolved), `missing static asset referenced by index.html: ${ref}`);
+  }
+
+  const fontRefs = [...tokensCss.matchAll(/url\(['"](\.\.[^'"]+)['"]\)/g)].map((m) => m[1]);
+  assert.ok(fontRefs.length === 3, 'tokens.css should reference all 3 bundled font weights');
+  for (const ref of fontRefs) {
+    const resolved = fileURLToPath(new URL(ref, new URL('../public/styles/tokens.css', import.meta.url)));
+    assert.ok(existsSync(resolved), `missing font referenced by tokens.css: ${ref}`);
+  }
 });

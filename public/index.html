@@ -69,12 +69,19 @@
       </div>
     </div>
     <div class="share" id="share-block" hidden>
+      <span class="eyebrow share-eyebrow">Share card</span>
+      <div class="share-preview">
+        <img id="share-preview" width="1200" height="630" alt="Preview of the Opposite Entity share card">
+      </div>
       <label class="optin">
         <input type="checkbox" id="include-coords">
-        <span class="hint">Include my point and its antipode in the share image, coarsened to ~11 km</span>
+        <span class="hint">Include my point and antipode (~11 km) on the card &amp; background map</span>
       </label>
       <div class="share-actions">
-        <button class="secondary" type="button" id="share-image">Copy share image</button>
+        <button class="secondary" type="button" id="share-native" hidden>Share image</button>
+        <button class="secondary" type="button" id="share-image">Copy image</button>
+        <button class="secondary" type="button" id="download-image">Download PNG</button>
+        <button class="secondary" type="button" id="copy-link">Copy link</button>
       </div>
       <p class="status" id="share-status" role="status" aria-live="polite"></p>
     </div>
