@@ -10,6 +10,7 @@
   "engines": {
     "node": ">=18"
   },
+  "homepage": "https://karx.github.io/opposite-entity/",
   "repository": {
     "type": "git",
     "url": "https://github.com/karx/opposite-entity.git"
