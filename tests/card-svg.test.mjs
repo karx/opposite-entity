@@ -21,7 +21,8 @@ test('renders a 1200x630 SVG with explicit dimensions, site title, and attributi
   assert.match(svg, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   assert.match(svg, /width="1200" height="630" viewBox="0 0 1200 630"/);
   assert.match(svg, /OPPOSITE ENTITY/);
-  assert.match(svg, /opposite\.akriya\.co\.in/);
+  assert.match(svg, /karx\.github\.io\/opposite-entity/);
+  assert.ok(!svg.includes('opposite.akriya.co.in'), 'must not reference retired opposite.akriya.co.in domain');
   assert.match(svg, /NO COORDINATES INCLUDED/);
 });
 

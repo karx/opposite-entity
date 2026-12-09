@@ -112,3 +112,10 @@ test('GitHub Pages workflow tests the suite and deploys a self-contained public/
     assert.ok(existsSync(resolved), `missing font referenced by tokens.css: ${ref}`);
   }
 });
+
+test('index.html and package.json declare canonical GitHub Pages site URL', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.homepage, 'https://karx.github.io/opposite-entity/');
+  assert.match(html, /<link rel="canonical" href="https:\/\/karx\.github\.io\/opposite-entity\/">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/karx\.github\.io\/opposite-entity\/">/);
+});

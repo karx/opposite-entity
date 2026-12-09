@@ -273,7 +273,7 @@ ${rows}
 ${coordRow}
 ${radarInset}
 <line x1="64" y1="544" x2="1136" y2="544" stroke="${TOKENS['--k-border']}" stroke-width="1"/>
-<text x="64" y="582" font-family="${FONT}" font-size="12" fill="${TOKENS['--k-dim-text']}">opposite.akriya.co.in · data from Wikidata (CC0)</text>
+<text x="64" y="582" font-family="${FONT}" font-size="12" fill="${TOKENS['--k-dim-text']}">karx.github.io/opposite-entity · data from Wikidata (CC0)</text>
 <text x="1136" y="582" text-anchor="end" font-family="${FONT}" font-size="11" letter-spacing="1.2" fill="${TOKENS['--k-dim-text']}">${privacyNote}</text>
 </svg>
 `;
